@@ -19,9 +19,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }));
 
   // ---------- Analytics (GoatCounter events) ----------
-  // Everything a visitor does is sent to GoatCounter as an "event" (the normal
-  // page view is still counted by count.js itself). Paths are grouped so the
-  // dashboard reads well:
+  // Everything a visitor does is sent as an "event" to a separate GoatCounter
+  // site (EVENTS_ENDPOINT below); the normal page view is still counted on the
+  // main site by count.js itself. Paths are grouped so the dashboard reads well:
   //   section/<id>                 a section was really looked at (>=1 s, half on screen)
   //   scroll/<25|50|75|100>        how far down the page people get
   //   nav/<place>/<target>         menu, logo, footer and other in-page links
@@ -45,12 +45,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "untitled";
 
+  // Interactions go to a SEPARATE GoatCounter site, so the main site
+  // (zar-shahi.goatcounter.com) only receives page views and its visitor,
+  // location, browser, system and screen-size numbers stay accurate.
+  // Set this to the second site's count URL, e.g.
+  // "https://zar-shahi-events.goatcounter.com/count". While it is empty,
+  // interactions are not sent anywhere.
+  const EVENTS_ENDPOINT = "https://zar-shahi-events.goatcounter.com/count";
+
+  // Send one event to the events site, using count.js's own URL building,
+  // filters (localhost, prerender, opt-out) and bot detection.
+  const sendEvent = vars => {
+    const gc = window.goatcounter;
+    if (!EVENTS_ENDPOINT || !gc || typeof gc.url !== "function") return;
+    if (typeof gc.filter === "function" && gc.filter()) return;
+    const url = gc.url(vars);
+    if (!url) return;
+    const query = url.slice(url.indexOf("?"));
+    const target = EVENTS_ENDPOINT + query;
+    if (!navigator.sendBeacon || !navigator.sendBeacon(target)) {
+      const img = new Image();
+      img.referrerPolicy = "no-referrer-when-downgrade";
+      img.src = target;
+    }
+  };
+
   const trackQueue = [];
   let trackTimer = 0;
   const flushTrack = (tries = 0) => {
     const gc = window.goatcounter;
-    if (gc && typeof gc.count === "function") {
-      while (trackQueue.length) gc.count(trackQueue.shift());
+    if (gc && typeof gc.url === "function") {
+      while (trackQueue.length) sendEvent(trackQueue.shift());
       trackTimer = 0;
     } else if (tries < 150) {
       // count.js loads async (and may be blocked); keep events for up to ~15 s
@@ -187,9 +212,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (timeSent) return;
     timeSent = true;
     const gc = window.goatcounter;
-    if (gc && typeof gc.count === "function") {
+    if (gc && typeof gc.url === "function") {
       const path = `time-on-page/${timeBucket(visibleTotal / 1000)}`;
-      gc.count({ path, title: path, event: true }); // count.js uses sendBeacon, safe on exit
+      sendEvent({ path, title: path, event: true }); // sendBeacon: safe while leaving
     }
   };
   document.addEventListener("visibilitychange", () => {

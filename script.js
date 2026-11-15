@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   //   gallery/<close|next|prev|swipe>    how people move through the gallery
   //   carousel/<medium>/<next|prev|scroll>
   //   video/<work>/<start|pause|resume|25|50|75|complete|replay|seek|mute|unmute|fullscreen|error>
-  //   click/<email|cv-download|instagram|linkedin|location-map|...>
+  //   click/<email|cv-open|instagram|linkedin|location-map|...>
   //   outbound/<site>/<section>    links to other websites (press, catalogues...)
   //   contact/form-submit, landing/<#hash>, time-on-page/<bucket>, error/image/<host>
   const slugify = text =>
@@ -105,7 +105,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (url.protocol === "mailto:") return track(`click/email/${place}`, `Email link (${place})`);
     if (url.protocol === "tel:") return track(`click/phone/${place}`, `Phone link (${place})`);
     if (link.hasAttribute("download") || /\.pdf$/i.test(url.pathname) && url.origin === window.location.origin) {
-      return track(`click/cv-download/${place}`, `Downloaded CV (${place})`);
+      return track(`click/cv-open/${place}`, `Opened the CV (${place})`);
     }
     if (url.origin !== window.location.origin) {
       const host = url.hostname.replace(/^www\./, "");

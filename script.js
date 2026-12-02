@@ -899,9 +899,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ---------- Artwork tiles as a deck of cards ----------
     // Tiles with more than one image get up to two cards (the artwork's next
     // images) tucked behind the cover. With a mouse they fan out on hover; on
-    // touch screens the tiles wiggle one at a time as they scroll into view, so
-    // it is clear there is more than one image. Card images load only when
-    // needed (first hover, or just before a wiggle), at a small size for Drive.
+    // touch screens they open and close each time the tile scrolls into view,
+    // so it is clear there is more than one image. Card images load only when
+    // needed (first hover, or just before the first peek), small for Drive.
     const deckImageUrl = url =>
       /drive\.google\.com\/thumbnail/.test(url) ? url.replace(/([?&]sz=)[^&]*/, "$1w800") : url;
     decks.forEach((own, trigger) => {
@@ -959,41 +959,43 @@ document.addEventListener("DOMContentLoaded", async () => {
         tile.addEventListener("focus", () => primeDeck(tile), { once: true });
       });
     } else if (!reduceMotion && decks.size) {
-      // Touch: wiggle each tile once when it is mostly on screen, one at a time,
-      // and stop once the visitor has opened an artwork (they've found it).
-      let opened = false;
-      const queue = [];
-      let busy = false;
-      const runNext = async () => {
-        if (busy || opened) return;
-        const tile = queue.shift();
-        if (!tile) return;
-        busy = true;
+      // Touch: every time a tile comes (back) into view, its cards open and
+      // close once. A tile has to leave the screen before it can do it again.
+      const wait = ms => new Promise(res => setTimeout(res, ms));
+      const busy = new WeakSet();
+      const armed = new WeakSet();
+      const onScreen = tile => {
+        const r = tile.getBoundingClientRect();
+        return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+      };
+      const peek = async tile => {
+        if (busy.has(tile) || !onScreen(tile)) return;
+        busy.add(tile);
         primeDeck(tile);
         await deckReady(tile);
-        const rect = tile.getBoundingClientRect();
-        const onScreen = rect.bottom > 0 && rect.top < window.innerHeight &&
-          rect.right > 0 && rect.left < window.innerWidth;
-        if (onScreen && !opened) {
-          tile.classList.add("is-wiggling");
-          await new Promise(res => setTimeout(res, 1500));
-          tile.classList.remove("is-wiggling");
-          await new Promise(res => setTimeout(res, 450));
+        if (onScreen(tile)) {
+          tile.classList.add("is-peeking");
+          await wait(1000);
+          tile.classList.remove("is-peeking");
+          await wait(600); // let it close
         }
-        busy = false;
-        runNext();
+        busy.delete(tile);
       };
-      const wiggleObserver = new IntersectionObserver(entries => {
+      const peekObserver = new IntersectionObserver(entries => {
         entries.forEach(entry => {
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
-          wiggleObserver.unobserve(entry.target);
-          queue.push(entry.target);
-          setTimeout(runNext, 350); // let the scroll settle a little
+          const tile = entry.target;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            if (!armed.has(tile)) return;
+            armed.delete(tile);
+            setTimeout(() => peek(tile), 250); // let the scroll settle a little
+          } else if (!entry.isIntersecting || entry.intersectionRatio < 0.15) {
+            armed.add(tile);
+          }
         });
-      }, { threshold: [0, 0.6, 1] });
+      }, { threshold: [0, 0.15, 0.6, 1] });
       decks.forEach((own, tile) => {
-        wiggleObserver.observe(tile);
-        tile.addEventListener("click", () => { opened = true; });
+        armed.add(tile);
+        peekObserver.observe(tile);
       });
     }
 

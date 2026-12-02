@@ -914,8 +914,8 @@ h2 {
 /* ---------- Artwork tiles as a deck of cards ----------
    Tiles with more than one image hold up to two cards (the artwork's next
    images, added by script.js) tucked exactly behind the cover. With a mouse
-   they fan out like a hand of playing cards on hover; on touch screens the
-   tile wiggles once as it scrolls into view. */
+   they fan out like a hand of playing cards on hover; on touch screens they
+   open and close each time the tile scrolls into view. */
 .portfolio-tile.has-deck {
   overflow: visible;
   isolation: isolate;
@@ -985,46 +985,24 @@ h2 {
   }
 }
 
-/* touch: a short shuffle, the cards peeking out twice */
-.portfolio-tile.has-deck.is-wiggling {
+/* touch: the same fan, opened and closed by script.js (class is-peeking)
+   each time the tile scrolls into view */
+.portfolio-tile.has-deck.is-peeking {
   z-index: 2;
-  animation: deck-tile-wiggle 1.5s ease-in-out;
+  transform: translateY(-3px);
 }
 
-.portfolio-tile.has-deck.is-wiggling > img {
+.portfolio-tile.has-deck.is-peeking > img {
   box-shadow: 0 4px 14px rgba(40, 28, 18, 0.32);
 }
 
-.portfolio-tile.has-deck.is-wiggling .portfolio-tile__card--1 {
-  animation: deck-card-1 1.5s ease-in-out;
+.portfolio-tile.has-deck.is-peeking .portfolio-tile__card--1 {
+  transform: translate(-7px, -9px) rotate(-2.2deg);
 }
 
-.portfolio-tile.has-deck.is-wiggling .portfolio-tile__card--2 {
-  animation: deck-card-2 1.5s ease-in-out;
-}
-
-@keyframes deck-tile-wiggle {
-  0%, 100% { transform: none; }
-  18% { transform: translateY(-3px) rotate(-0.6deg); }
-  42% { transform: translateY(-2px) rotate(0.5deg); }
-  66% { transform: translateY(-3px) rotate(-0.4deg); }
-  86% { transform: translateY(-1px) rotate(0.15deg); }
-}
-
-@keyframes deck-card-1 {
-  0%, 100% { transform: none; }
-  20% { transform: translate(-7px, -9px) rotate(-2.4deg); }
-  40% { transform: translate(-3px, -4px) rotate(-1deg); }
-  62% { transform: translate(-7px, -10px) rotate(-2.6deg); }
-  84% { transform: translate(-1px, -2px) rotate(-0.3deg); }
-}
-
-@keyframes deck-card-2 {
-  0%, 100% { transform: none; }
-  24% { transform: translate(7px, -15px) rotate(2deg); }
-  44% { transform: translate(3px, -7px) rotate(0.8deg); }
-  66% { transform: translate(7px, -16px) rotate(2.2deg); }
-  88% { transform: translate(1px, -3px) rotate(0.3deg); }
+.portfolio-tile.has-deck.is-peeking .portfolio-tile__card--2 {
+  transform: translate(7px, -15px) rotate(1.8deg);
+  transition-delay: 0.04s;
 }
 
 @media (prefers-reduced-motion: reduce) {

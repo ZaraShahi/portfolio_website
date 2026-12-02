@@ -836,6 +836,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
     const videoType = url => (/\.webm(\?|#|$)/i.test(url) ? "video/webm" : "video/mp4");
     let slides = [];
+    const decks = new Map(); // tile -> its slides, for tiles with more than one
     const triggerStartIndex = new WeakMap();
     const triggerGallery = new WeakMap();
     lightboxTriggers.forEach(trigger => {
@@ -891,7 +892,110 @@ document.addEventListener("DOMContentLoaded", async () => {
           alt: i === 0 ? baseAlt : `${baseAlt} ${video ? "video" : `detail ${i + 1}`}`,
         });
       });
+      const own = gallerySlides.slice(triggerStartIndex.get(trigger));
+      if (own.length > 1) decks.set(trigger, own);
     });
+
+    // ---------- Artwork tiles as a deck of cards ----------
+    // Tiles with more than one image get up to two cards (the artwork's next
+    // images) tucked behind the cover. With a mouse they fan out on hover; on
+    // touch screens the tiles wiggle one at a time as they scroll into view, so
+    // it is clear there is more than one image. Card images load only when
+    // needed (first hover, or just before a wiggle), at a small size for Drive.
+    const deckImageUrl = url =>
+      /drive\.google\.com\/thumbnail/.test(url) ? url.replace(/([?&]sz=)[^&]*/, "$1w800") : url;
+    decks.forEach((own, trigger) => {
+      const deck = document.createElement("span");
+      deck.className = "portfolio-tile__deck";
+      deck.setAttribute("aria-hidden", "true");
+      own.slice(1, 3).forEach((slide, i) => {
+        const card = document.createElement("span");
+        card.className = `portfolio-tile__card portfolio-tile__card--${i + 1}`;
+        const src = slide.video ? slide.poster : slide.url;
+        if (src) {
+          const img = document.createElement("img");
+          img.alt = "";
+          img.decoding = "async";
+          img.referrerPolicy = "no-referrer";
+          img.dataset.src = deckImageUrl(src);
+          img.addEventListener("load", () => img.classList.add("is-loaded"));
+          card.appendChild(img);
+        }
+        deck.appendChild(card);
+      });
+      trigger.prepend(deck);
+      trigger.classList.add("has-deck");
+      // tell screen readers too
+      const images = own.filter(sl => !sl.video).length;
+      const videos = own.length - images;
+      const parts = [];
+      if (images) parts.push(`${images} ${images === 1 ? "image" : "images"}`);
+      if (videos) parts.push(videos === 1 ? "a video" : `${videos} videos`);
+      const label = trigger.getAttribute("aria-label");
+      if (label) trigger.setAttribute("aria-label", `${label} (${parts.join(" and ")})`);
+    });
+
+    const primeDeck = tile => {
+      tile.querySelectorAll(".portfolio-tile__card img[data-src]").forEach(img => {
+        img.src = img.dataset.src;
+        img.removeAttribute("data-src");
+      });
+    };
+    const deckReady = tile =>
+      Promise.race([
+        Promise.all(
+          [...tile.querySelectorAll(".portfolio-tile__card img")].map(img =>
+            img.complete ? null : new Promise(res => img.addEventListener("load", res, { once: true }))
+          )
+        ),
+        new Promise(res => setTimeout(res, 900)),
+      ]);
+
+    const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (canHover) {
+      decks.forEach((own, tile) => {
+        tile.addEventListener("pointerenter", () => primeDeck(tile), { once: true });
+        tile.addEventListener("focus", () => primeDeck(tile), { once: true });
+      });
+    } else if (!reduceMotion && decks.size) {
+      // Touch: wiggle each tile once when it is mostly on screen, one at a time,
+      // and stop once the visitor has opened an artwork (they've found it).
+      let opened = false;
+      const queue = [];
+      let busy = false;
+      const runNext = async () => {
+        if (busy || opened) return;
+        const tile = queue.shift();
+        if (!tile) return;
+        busy = true;
+        primeDeck(tile);
+        await deckReady(tile);
+        const rect = tile.getBoundingClientRect();
+        const onScreen = rect.bottom > 0 && rect.top < window.innerHeight &&
+          rect.right > 0 && rect.left < window.innerWidth;
+        if (onScreen && !opened) {
+          tile.classList.add("is-wiggling");
+          await new Promise(res => setTimeout(res, 1500));
+          tile.classList.remove("is-wiggling");
+          await new Promise(res => setTimeout(res, 450));
+        }
+        busy = false;
+        runNext();
+      };
+      const wiggleObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
+          wiggleObserver.unobserve(entry.target);
+          queue.push(entry.target);
+          setTimeout(runNext, 350); // let the scroll settle a little
+        });
+      }, { threshold: [0, 0.6, 1] });
+      decks.forEach((own, tile) => {
+        wiggleObserver.observe(tile);
+        tile.addEventListener("click", () => { opened = true; });
+      });
+    }
 
     if (galleries.size) {
       const lightbox = document.createElement("div");

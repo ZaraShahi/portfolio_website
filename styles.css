@@ -911,8 +911,131 @@ h2 {
   object-fit: cover;
 }
 
+/* ---------- Artwork tiles as a deck of cards ----------
+   Tiles with more than one image hold up to two cards (the artwork's next
+   images, added by script.js) tucked exactly behind the cover. With a mouse
+   they fan out like a hand of playing cards on hover; on touch screens the
+   tile wiggles once as it scrolls into view. */
+.portfolio-tile.has-deck {
+  overflow: visible;
+  isolation: isolate;
+  transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.portfolio-tile__deck {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.portfolio-tile__card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #efe6da;
+  border: 1px solid rgba(64, 52, 42, 0.16);
+  box-shadow: 0 8px 18px rgba(88, 63, 41, 0.14);
+  transform-origin: 50% 50%;
+  transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+.portfolio-tile__card--2 {
+  background: #e9dfd2;
+}
+
+.portfolio-tile .portfolio-tile__card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.portfolio-tile .portfolio-tile__card img.is-loaded {
+  opacity: 1;
+}
+
+/* the cover casts a soft shadow onto the cards while they are out; its paper
+   background keeps the cards from showing through while it is still loading */
+.portfolio-tile.has-deck > img {
+  position: relative;
+  background: #f6efe6;
+  transition: box-shadow 0.45s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .portfolio-tile.has-deck:hover,
+  .portfolio-tile.has-deck:focus-visible {
+    z-index: 2;
+    transform: translateY(-3px);
+  }
+  .portfolio-tile.has-deck:hover > img,
+  .portfolio-tile.has-deck:focus-visible > img {
+    box-shadow: 0 4px 14px rgba(40, 28, 18, 0.32);
+  }
+  .portfolio-tile.has-deck:hover .portfolio-tile__card--1,
+  .portfolio-tile.has-deck:focus-visible .portfolio-tile__card--1 {
+    transform: translate(-7px, -9px) rotate(-2.2deg);
+  }
+  .portfolio-tile.has-deck:hover .portfolio-tile__card--2,
+  .portfolio-tile.has-deck:focus-visible .portfolio-tile__card--2 {
+    transform: translate(7px, -15px) rotate(1.8deg);
+    transition-delay: 0.04s;
+  }
+}
+
+/* touch: a short shuffle, the cards peeking out twice */
+.portfolio-tile.has-deck.is-wiggling {
+  z-index: 2;
+  animation: deck-tile-wiggle 1.5s ease-in-out;
+}
+
+.portfolio-tile.has-deck.is-wiggling > img {
+  box-shadow: 0 4px 14px rgba(40, 28, 18, 0.32);
+}
+
+.portfolio-tile.has-deck.is-wiggling .portfolio-tile__card--1 {
+  animation: deck-card-1 1.5s ease-in-out;
+}
+
+.portfolio-tile.has-deck.is-wiggling .portfolio-tile__card--2 {
+  animation: deck-card-2 1.5s ease-in-out;
+}
+
+@keyframes deck-tile-wiggle {
+  0%, 100% { transform: none; }
+  18% { transform: translateY(-3px) rotate(-0.6deg); }
+  42% { transform: translateY(-2px) rotate(0.5deg); }
+  66% { transform: translateY(-3px) rotate(-0.4deg); }
+  86% { transform: translateY(-1px) rotate(0.15deg); }
+}
+
+@keyframes deck-card-1 {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-7px, -9px) rotate(-2.4deg); }
+  40% { transform: translate(-3px, -4px) rotate(-1deg); }
+  62% { transform: translate(-7px, -10px) rotate(-2.6deg); }
+  84% { transform: translate(-1px, -2px) rotate(-0.3deg); }
+}
+
+@keyframes deck-card-2 {
+  0%, 100% { transform: none; }
+  24% { transform: translate(7px, -15px) rotate(2deg); }
+  44% { transform: translate(3px, -7px) rotate(0.8deg); }
+  66% { transform: translate(7px, -16px) rotate(2.2deg); }
+  88% { transform: translate(1px, -3px) rotate(0.3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-tile.has-deck,
+  .portfolio-tile__card {
+    transition: none;
+  }
+}
+
 button.portfolio-tile--image {
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
 button.portfolio-tile--image:focus-visible {
@@ -937,9 +1060,15 @@ button.portfolio-tile--image:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
   gap: 22px;
-  /* Preserve vertical shadow room without exposing additional side tiles. */
-  padding: 48px 0 64px;
-  margin: -40px 0 -56px;
+  /* Preserve vertical shadow room without exposing additional side tiles.
+     The 16px at the sides (less than the 22px gap, so no neighbouring tile
+     shows) leaves room for a fanned-out deck on the first and last tiles. */
+  padding: 48px 16px 64px;
+  margin: -40px -16px -56px;
+  scroll-padding-inline: 16px;
+  /* fade that side room out, so no hard edge shows where it ends */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
   max-width: none;
   overflow-x: auto;
   scroll-behavior: smooth;

@@ -1,0 +1,2 @@
+(async()=>{const tiles=[...document.querySelectorAll('#weaving .portfolio-tile')];const t=tiles[0];const b=t.getBoundingClientRect();window.__f=[b.left+b.width/2,b.top+b.height/2];
+return JSON.stringify({decks:document.querySelectorAll('.has-deck').length,tiles:document.querySelectorAll('.portfolio-tile').length,label:t.getAttribute('aria-label'),cards:t.querySelectorAll('.portfolio-tile__card').length,cursor:getComputedStyle(t).cursor})})()
